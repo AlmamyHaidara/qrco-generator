@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import * as Application from 'expo-application';
+import React, { useState,useEffect  } from 'react';
 import {
   Text,
   View,
@@ -6,21 +7,110 @@ import {
   TouchableOpacity,
   SafeAreaView,
   StatusBar,
+
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import QRCode from 'react-native-qrcode-svg';
 import { ScanLine, QrCode, ArrowLeft, RefreshCw } from 'lucide-react-native';
+import {  collection,
+  addDoc,
+  query,
+  where,
+  getDocs,
+  serverTimestamp,
+  Timestamp,
+  doc,
+  updateDoc,
+  arrayUnion } from 'firebase/firestore';
+import {db} from "@/config/firebaseConfig";
 
 export default function HomeScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
   const [mode, setMode] = useState<'menu' | 'scanner' | 'generator'>('menu');
+  const [generatedValue, setGeneratedValue] = useState<string>('2025');
+
+
+
+  useEffect(() => {
+    if (mode === 'generator') {
+      generateRandomCode();
+    }
+  }, [mode]);
 
   if (!permission) return <View />;
 
-  const handleBarCodeScanned = ({ data }: any) => {
+  const generateRandomCode = () => {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    let result = 'QR-';
+    for (let i = 0; i < 5; i++) {
+      result += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    setGeneratedValue(result);
+  };
+
+  const getStartOfToday = (): Date => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return today;
+  };
+
+  const handleBarCodeScanned = async ({ data }: { data: string }) => {
     setScanned(true);
-    alert(`Code detecte : ${data}`);
+
+    try {
+      const deviceId = Application.getAndroidId() || "ios-placeholder-id";
+      const startOfToday = getStartOfToday();
+
+      // 1. Vérifier si le code scanné existe dans la DB des codes valides
+      const codesRef = collection(db, "codes");
+      const validCodesQuery = query(codesRef, where("value", "==", data));
+      const validCodesSnapshot = await getDocs(validCodesQuery);
+
+      if (validCodesSnapshot.empty) {
+        alert(`🚫 Code invalide ou non reconnu : ${data}`);
+        return;
+      }
+
+      // Récupère l'ID du document valide trouvé (on suppose qu'il y en a un seul)
+      const validCodeDocRef = validCodesSnapshot.docs[0].ref; // Référence directe au document
+      const validCodeDocId = validCodesSnapshot.docs[0].id;
+
+
+      // 2. Vérifier si l'appareil l'a déjà scanné aujourd'hui (dans la collection 'scans')
+      const scansQuery = query(
+        collection(db, "scans"),
+        where("deviceId", "==", deviceId),
+        where("content", "==", data),
+        where("timestamp", ">=", Timestamp.fromDate(startOfToday))
+      );
+
+      const scansSnapshot = await getDocs(scansQuery);
+
+      if (!scansSnapshot.empty) {
+        alert("🚫 Limite atteinte : Vous avez déjà scanné ce code aujourd'hui. Réessayez demain après minuit.");
+        return;
+      }
+
+      // 3. TOUT EST VALIDE : Mise à jour de la collection 'codes'
+      await updateDoc(validCodeDocRef, {
+        // Ajoute l'ID de l'appareil à la liste 'usedBy' s'il n'y est pas déjà
+        usedBy: arrayUnion(deviceId)
+      });
+
+      // 4. TOUT EST VALIDE : Enregistrement dans la collection 'scans' (historique)
+      await addDoc(collection(db, "scans"), {
+        content: data,
+        deviceId: deviceId,
+        timestamp: serverTimestamp(),
+      });
+
+      alert(`✅ Succès : Code ${data} validé et enregistré pour aujourd'hui !`);
+
+    } catch (error) {
+      console.error("Erreur Firebase:", error);
+      alert("Erreur lors de la vérification Firebase.");
+    }
   };
 
   if (mode === 'menu') {
@@ -46,7 +136,8 @@ export default function HomeScreen() {
             <Text style={styles.cardDesc}>Lire un code QR</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity
+          {/*
+           <TouchableOpacity
             style={styles.card}
             onPress={() => setMode('generator')}
             activeOpacity={0.7}
@@ -57,24 +148,35 @@ export default function HomeScreen() {
             <Text style={styles.cardTitle}>Generer</Text>
             <Text style={styles.cardDesc}>Creer un QR code</Text>
           </TouchableOpacity>
+          */}
         </View>
       </SafeAreaView>
     );
   }
 
-  if (mode === 'generator') {
+ if (mode === 'generator') {
     return (
-      <SafeAreaView style={styles.container}>
+       <SafeAreaView style={styles.container}>
         <TouchableOpacity style={styles.back} onPress={() => setMode('menu')}>
           <ArrowLeft size={24} color="#1f2937" />
         </TouchableOpacity>
 
         <View style={styles.center}>
           <Text style={styles.pageTitle}>Votre QR Code</Text>
+
           <View style={styles.qrBox}>
-            <QRCode value="2025" size={200} color="#1f2937" />
+            <QRCode value={generatedValue} size={200} color="#1f2937" />
           </View>
-          <Text style={styles.qrLabel}>Contenu : 2025</Text>
+
+          <Text style={styles.qrLabel}>Contenu : {generatedValue}</Text>
+
+          <TouchableOpacity
+            style={[styles.rescan, { marginTop: 40, backgroundColor: '#a855f7' }]}
+            onPress={generateRandomCode}
+          >
+            <RefreshCw size={18} color="#fff" />
+            <Text style={styles.rescanText}>Changer le code</Text>
+          </TouchableOpacity>
         </View>
       </SafeAreaView>
     );
