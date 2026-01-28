@@ -1,98 +1,247 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
-
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import React, { useState } from 'react';
+import {
+  Text,
+  View,
+  StyleSheet,
+  TouchableOpacity,
+  SafeAreaView,
+  StatusBar,
+} from 'react-native';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import QRCode from 'react-native-qrcode-svg';
+import { ScanLine, QrCode, ArrowLeft, RefreshCw } from 'lucide-react-native';
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const [permission, requestPermission] = useCameraPermissions();
+  const [scanned, setScanned] = useState(false);
+  const [mode, setMode] = useState<'menu' | 'scanner' | 'generator'>('menu');
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  if (!permission) return <View />;
+
+  const handleBarCodeScanned = ({ data }: any) => {
+    setScanned(true);
+    alert(`Code detecte : ${data}`);
+  };
+
+  if (mode === 'menu') {
+    return (
+      <SafeAreaView style={styles.container}>
+        <StatusBar barStyle="dark-content" />
+
+        <View style={styles.header}>
+          <Text style={styles.title}>QR Studio</Text>
+          <Text style={styles.subtitle}>Que souhaitez-vous faire ?</Text>
+        </View>
+
+        <View style={styles.cards}>
+          <TouchableOpacity
+            style={styles.card}
+            onPress={() => setMode('scanner')}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.icon, { backgroundColor: '#f0f0ff' }]}>
+              <ScanLine size={28} color="#6366f1" />
+            </View>
+            <Text style={styles.cardTitle}>Scanner</Text>
+            <Text style={styles.cardDesc}>Lire un code QR</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.card}
+            onPress={() => setMode('generator')}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.icon, { backgroundColor: '#faf5ff' }]}>
+              <QrCode size={28} color="#a855f7" />
+            </View>
+            <Text style={styles.cardTitle}>Generer</Text>
+            <Text style={styles.cardDesc}>Creer un QR code</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (mode === 'generator') {
+    return (
+      <SafeAreaView style={styles.container}>
+        <TouchableOpacity style={styles.back} onPress={() => setMode('menu')}>
+          <ArrowLeft size={24} color="#1f2937" />
+        </TouchableOpacity>
+
+        <View style={styles.center}>
+          <Text style={styles.pageTitle}>Votre QR Code</Text>
+          <View style={styles.qrBox}>
+            <QRCode value="2025" size={200} color="#1f2937" />
+          </View>
+          <Text style={styles.qrLabel}>Contenu : 2025</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <View style={styles.full}>
+      <CameraView
+        onBarcodeScanned={scanned ? undefined : handleBarCodeScanned}
+        style={StyleSheet.absoluteFillObject}
+      />
+
+      <View style={styles.overlay}>
+        <View style={styles.overlayTop} />
+        <View style={styles.overlayMiddle}>
+          <View style={styles.overlaySide} />
+          <View style={styles.scanArea} />
+          <View style={styles.overlaySide} />
+        </View>
+        <View style={styles.overlayTop} />
+      </View>
+
+      <TouchableOpacity style={styles.backFloat} onPress={() => setMode('menu')}>
+        <ArrowLeft size={24} color="#fff" />
+      </TouchableOpacity>
+
+      {scanned && (
+        <TouchableOpacity style={styles.rescan} onPress={() => setScanned(false)}>
+          <RefreshCw size={18} color="#fff" />
+          <Text style={styles.rescanText}>Scanner a nouveau</Text>
+        </TouchableOpacity>
+      )}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
+  container: {
+    flex: 1,
+    backgroundColor: '#fafafa',
+    padding: 24,
+  },
+  header: {
+    marginTop: 60,
+    marginBottom: 48,
+  },
+  title: {
+    fontSize: 32,
+    fontWeight: '700',
+    color: '#1f2937',
+  },
+  subtitle: {
+    fontSize: 16,
+    color: '#6b7280',
+    marginTop: 8,
+  },
+  cards: {
+    flexDirection: 'row',
+    gap: 16,
+  },
+  card: {
+    flex: 1,
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    padding: 20,
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
+  },
+  icon: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  cardTitle: {
+    fontSize: 17,
+    fontWeight: '600',
+    color: '#1f2937',
+  },
+  cardDesc: {
+    fontSize: 13,
+    color: '#9ca3af',
+    marginTop: 4,
+  },
+  back: {
+    position: 'absolute',
+    top: 60,
+    left: 24,
+    zIndex: 10,
+  },
+  center: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  pageTitle: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#1f2937',
+    marginBottom: 32,
+  },
+  qrBox: {
+    backgroundColor: '#fff',
+    padding: 24,
+    borderRadius: 24,
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+  qrLabel: {
+    fontSize: 14,
+    color: '#9ca3af',
+    marginTop: 20,
+  },
+  full: {
+    flex: 1,
+  },
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  overlayTop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+  },
+  overlayMiddle: {
+    flexDirection: 'row',
+    height: 240,
+  },
+  overlaySide: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+  },
+  scanArea: {
+    width: 240,
+    borderWidth: 2,
+    borderColor: '#fff',
+    borderRadius: 16,
+  },
+  backFloat: {
+    position: 'absolute',
+    top: 60,
+    left: 24,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    padding: 12,
+    borderRadius: 50,
+  },
+  rescan: {
+    position: 'absolute',
+    bottom: 80,
+    alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    backgroundColor: '#6366f1',
+    paddingVertical: 14,
+    paddingHorizontal: 24,
+    borderRadius: 50,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  rescanText: {
+    color: '#fff',
+    fontWeight: '600',
+    fontSize: 15,
   },
 });
