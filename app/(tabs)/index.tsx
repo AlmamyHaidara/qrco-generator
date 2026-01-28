@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   SafeAreaView,
   StatusBar,
+  ActivityIndicator
 
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -23,20 +24,27 @@ import {  collection,
   updateDoc,
   arrayUnion } from 'firebase/firestore';
 import {db} from "@/config/firebaseConfig";
+import {getUniqueDeviceId} from "@/config/deviceIdManager";
 
 export default function HomeScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
   const [mode, setMode] = useState<'menu' | 'scanner' | 'generator'>('menu');
   const [generatedValue, setGeneratedValue] = useState<string>('2025');
+  const [isLoading, setIsLoading] = useState(false);
 
-
+  const [deviceId, setDeviceId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (mode === 'generator') {
-      generateRandomCode();
+    async function fetchDeviceId() {
+      const id = await getUniqueDeviceId();
+      setDeviceId(id);
     }
-  }, [mode]);
+    fetchDeviceId().then(r => r);
+  }, []);
+
+  if (!deviceId || !permission) return <View />;
+
 
   if (!permission) return <View />;
 
@@ -56,62 +64,61 @@ export default function HomeScreen() {
   };
 
   const handleBarCodeScanned = async ({ data }: { data: string }) => {
-    setScanned(true);
+    if (isLoading) return; // Empêche un nouveau scan pendant le chargement
+
+    setScanned(true); // Gèle la caméra
+    setIsLoading(true); // Active le loader
 
     try {
-      const deviceId = Application.getAndroidId() || "ios-placeholder-id";
+      if (!deviceId) return;
       const startOfToday = getStartOfToday();
 
-      // 1. Vérifier si le code scanné existe dans la DB des codes valides
+      // Logique Firebase existante...
       const codesRef = collection(db, "codes");
       const validCodesQuery = query(codesRef, where("value", "==", data));
       const validCodesSnapshot = await getDocs(validCodesQuery);
 
       if (validCodesSnapshot.empty) {
         alert(`🚫 Code invalide ou non reconnu : ${data}`);
+        setIsLoading(false); // Désactive le loader
         return;
       }
 
-      // Récupère l'ID du document valide trouvé (on suppose qu'il y en a un seul)
-      const validCodeDocRef = validCodesSnapshot.docs[0].ref; // Référence directe au document
-      const validCodeDocId = validCodesSnapshot.docs[0].id;
+      const validCodeDocRef = validCodesSnapshot.docs[0].ref;
 
-
-      // 2. Vérifier si l'appareil l'a déjà scanné aujourd'hui (dans la collection 'scans')
       const scansQuery = query(
         collection(db, "scans"),
         where("deviceId", "==", deviceId),
         where("content", "==", data),
         where("timestamp", ">=", Timestamp.fromDate(startOfToday))
       );
-
       const scansSnapshot = await getDocs(scansQuery);
 
       if (!scansSnapshot.empty) {
         alert("🚫 Limite atteinte : Vous avez déjà scanné ce code aujourd'hui. Réessayez demain après minuit.");
+        setIsLoading(false); // Désactive le loader
         return;
       }
 
-      // 3. TOUT EST VALIDE : Mise à jour de la collection 'codes'
       await updateDoc(validCodeDocRef, {
-        // Ajoute l'ID de l'appareil à la liste 'usedBy' s'il n'y est pas déjà
         usedBy: arrayUnion(deviceId)
       });
-
-      // 4. TOUT EST VALIDE : Enregistrement dans la collection 'scans' (historique)
       await addDoc(collection(db, "scans"), {
         content: data,
         deviceId: deviceId,
         timestamp: serverTimestamp(),
       });
 
-      alert(`✅ Succès : Code ${data} validé et enregistré pour aujourd'hui !`);
+      alert(`✅ Succès : Code ${data} validé et enregistré !`);
 
     } catch (error) {
       console.error("Erreur Firebase:", error);
       alert("Erreur lors de la vérification Firebase.");
+    } finally {
+      setIsLoading(false); // S'assure que le loader se désactive même en cas d'erreur
     }
   };
+
 
   if (mode === 'menu') {
     return (
@@ -203,12 +210,19 @@ export default function HomeScreen() {
         <ArrowLeft size={24} color="#fff" />
       </TouchableOpacity>
 
-      {scanned && (
-        <TouchableOpacity style={styles.rescan} onPress={() => setScanned(false)}>
-          <RefreshCw size={18} color="#fff" />
-          <Text style={styles.rescanText}>Scanner a nouveau</Text>
-        </TouchableOpacity>
-      )}
+       {isLoading ? (
+           <View style={styles.loaderContainer}>
+             <ActivityIndicator size="large" color="#fff" />
+             <Text style={styles.rescanText}>Vérification en cours...</Text>
+         </View>
+       ) : (
+         scanned && (
+           <TouchableOpacity style={styles.rescan} onPress={() => setScanned(false)}>
+             <RefreshCw size={18} color="#fff" />
+             <Text style={styles.rescanText}>Scanner a nouveau</Text>
+           </TouchableOpacity>
+         )
+       )}
     </View>
   );
 }
@@ -345,5 +359,17 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontWeight: '600',
     fontSize: 15,
+  },
+  loaderContainer: {
+    position: 'absolute',
+    bottom: 80,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    paddingVertical: 14,
+    paddingHorizontal: 24,
+    borderRadius: 50,
   },
 });
