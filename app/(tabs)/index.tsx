@@ -1,38 +1,39 @@
-import * as Application from 'expo-application';
-import React, { useState,useEffect  } from 'react';
+import { getUniqueDeviceId } from "@/config/deviceIdManager";
+import { db } from "@/config/firebaseConfig";
+import { CameraView, useCameraPermissions } from "expo-camera";
 import {
-  Text,
-  View,
-  StyleSheet,
-  TouchableOpacity,
-  SafeAreaView,
-  StatusBar,
-  ActivityIndicator
-
-} from 'react-native';
-import { CameraView, useCameraPermissions } from 'expo-camera';
-import QRCode from 'react-native-qrcode-svg';
-import { ScanLine, QrCode, ArrowLeft, RefreshCw } from 'lucide-react-native';
-import {  collection,
   addDoc,
-  query,
-  where,
+  collection,
   getDocs,
+  query,
   serverTimestamp,
   Timestamp,
-  doc,
-  updateDoc,
-  arrayUnion } from 'firebase/firestore';
-import {db} from "@/config/firebaseConfig";
-import {getUniqueDeviceId} from "@/config/deviceIdManager";
+  where,
+} from "firebase/firestore";
+import { ArrowLeft, Camera, RefreshCw, ScanLine } from "lucide-react-native";
+import React, { useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  SafeAreaView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import "react-native-get-random-values";
+
+const PRIMARY_YELLOW = "#facc15";
+const DARK = "#0f0f0f";
+const GRAY = "#6b7280";
+const LIGHT = "#fafafa";
 
 export default function HomeScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
-  const [mode, setMode] = useState<'menu' | 'scanner' | 'generator'>('menu');
-  const [generatedValue, setGeneratedValue] = useState<string>('2025');
+  const [mode, setMode] = useState<"menu" | "scanner" | "generator">("menu");
+  const [generatedValue, setGeneratedValue] = useState<string>("2025");
   const [isLoading, setIsLoading] = useState(false);
-
   const [deviceId, setDeviceId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -40,17 +41,37 @@ export default function HomeScreen() {
       const id = await getUniqueDeviceId();
       setDeviceId(id);
     }
-    fetchDeviceId().then(r => r);
+    fetchDeviceId();
   }, []);
+
+  if (!permission?.granted) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.center}>
+          <View style={[styles.icon, { backgroundColor: PRIMARY_YELLOW }]}>
+            <Camera size={32} color={DARK} />
+          </View>
+          <Text style={styles.pageTitle}>Accès Caméra Requis</Text>
+          <Text style={styles.subtitleCenter}>
+            Nous avons besoin d'accéder à votre caméra pour scanner les QR
+            codes.
+          </Text>
+          <TouchableOpacity
+            style={styles.primaryButton}
+            onPress={requestPermission}
+          >
+            <Text style={styles.primaryButtonText}>Demander la permission</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   if (!deviceId || !permission) return <View />;
 
-
-  if (!permission) return <View />;
-
   const generateRandomCode = () => {
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-    let result = 'QR-';
+    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    let result = "QR-";
     for (let i = 0; i < 5; i++) {
       result += chars.charAt(Math.floor(Math.random() * chars.length));
     }
@@ -64,127 +85,69 @@ export default function HomeScreen() {
   };
 
   const handleBarCodeScanned = async ({ data }: { data: string }) => {
-    if (isLoading) return; // Empêche un nouveau scan pendant le chargement
-
-    setScanned(true); // Gèle la caméra
-    setIsLoading(true); // Active le loader
+    if (isLoading) return;
+    setScanned(true);
+    setIsLoading(true);
 
     try {
-      if (!deviceId) return;
       const startOfToday = getStartOfToday();
 
-      // Logique Firebase existante...
       const codesRef = collection(db, "codes");
       const validCodesQuery = query(codesRef, where("value", "==", data));
       const validCodesSnapshot = await getDocs(validCodesQuery);
 
       if (validCodesSnapshot.empty) {
-        alert(`🚫 Code invalide ou non reconnu : ${data}`);
-        setIsLoading(false); // Désactive le loader
+        alert(`🚫 Code invalide : ${data}`);
         return;
       }
-
-      const validCodeDocRef = validCodesSnapshot.docs[0].ref;
 
       const scansQuery = query(
         collection(db, "scans"),
         where("deviceId", "==", deviceId),
         where("content", "==", data),
-        where("timestamp", ">=", Timestamp.fromDate(startOfToday))
+        where("timestamp", ">=", Timestamp.fromDate(startOfToday)),
       );
+
       const scansSnapshot = await getDocs(scansQuery);
 
       if (!scansSnapshot.empty) {
-        alert("🚫 Limite atteinte : Vous avez déjà scanné ce code aujourd'hui. Réessayez demain après minuit.");
-        setIsLoading(false); // Désactive le loader
+        alert("🚫 Code déjà scanné aujourd'hui.");
         return;
       }
 
-      await updateDoc(validCodeDocRef, {
-        usedBy: arrayUnion(deviceId)
-      });
       await addDoc(collection(db, "scans"), {
         content: data,
-        deviceId: deviceId,
+        deviceId,
         timestamp: serverTimestamp(),
       });
 
-      alert(`✅ Succès : Code ${data} validé et enregistré !`);
-
-    } catch (error) {
-      console.error("Erreur Firebase:", error);
-      alert("Erreur lors de la vérification Firebase.");
+      alert(`✅ Code ${data} validé avec succès`);
     } finally {
-      setIsLoading(false); // S'assure que le loader se désactive même en cas d'erreur
+      setIsLoading(false);
     }
   };
 
-
-  if (mode === 'menu') {
+  if (mode === "menu") {
     return (
       <SafeAreaView style={styles.container}>
         <StatusBar barStyle="dark-content" />
-
         <View style={styles.header}>
-          <Text style={styles.title}>QR Studio</Text>
-          <Text style={styles.subtitle}>Que souhaitez-vous faire ?</Text>
+          <Text style={styles.title}>QR Checking</Text>
+          <Text style={styles.subtitle}>
+            Scanner les accès événementiels Africa Scene
+          </Text>
         </View>
 
-        <View style={styles.cards}>
-          <TouchableOpacity
-            style={styles.card}
-            onPress={() => setMode('scanner')}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.icon, { backgroundColor: '#f0f0ff' }]}>
-              <ScanLine size={28} color="#6366f1" />
-            </View>
-            <Text style={styles.cardTitle}>Scanner</Text>
-            <Text style={styles.cardDesc}>Lire un code QR</Text>
-          </TouchableOpacity>
-
-          {/*
-           <TouchableOpacity
-            style={styles.card}
-            onPress={() => setMode('generator')}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.icon, { backgroundColor: '#faf5ff' }]}>
-              <QrCode size={28} color="#a855f7" />
-            </View>
-            <Text style={styles.cardTitle}>Generer</Text>
-            <Text style={styles.cardDesc}>Creer un QR code</Text>
-          </TouchableOpacity>
-          */}
-        </View>
-      </SafeAreaView>
-    );
-  }
-
- if (mode === 'generator') {
-    return (
-       <SafeAreaView style={styles.container}>
-        <TouchableOpacity style={styles.back} onPress={() => setMode('menu')}>
-          <ArrowLeft size={24} color="#1f2937" />
-        </TouchableOpacity>
-
-        <View style={styles.center}>
-          <Text style={styles.pageTitle}>Votre QR Code</Text>
-
-          <View style={styles.qrBox}>
-            <QRCode value={generatedValue} size={200} color="#1f2937" />
+        <TouchableOpacity
+          style={styles.card}
+          onPress={() => setMode("scanner")}
+        >
+          <View style={[styles.icon, { backgroundColor: PRIMARY_YELLOW }]}>
+            <ScanLine size={28} color={DARK} />
           </View>
-
-          <Text style={styles.qrLabel}>Contenu : {generatedValue}</Text>
-
-          <TouchableOpacity
-            style={[styles.rescan, { marginTop: 40, backgroundColor: '#a855f7' }]}
-            onPress={generateRandomCode}
-          >
-            <RefreshCw size={18} color="#fff" />
-            <Text style={styles.rescanText}>Changer le code</Text>
-          </TouchableOpacity>
-        </View>
+          <Text style={styles.cardTitle}>Scanner</Text>
+          <Text style={styles.cardDesc}>Vérifier un QR Code</Text>
+        </TouchableOpacity>
       </SafeAreaView>
     );
   }
@@ -206,23 +169,29 @@ export default function HomeScreen() {
         <View style={styles.overlayTop} />
       </View>
 
-      <TouchableOpacity style={styles.backFloat} onPress={() => setMode('menu')}>
-        <ArrowLeft size={24} color="#fff" />
+      <TouchableOpacity
+        style={styles.backFloat}
+        onPress={() => setMode("menu")}
+      >
+        <ArrowLeft size={24} color={PRIMARY_YELLOW} />
       </TouchableOpacity>
 
-       {isLoading ? (
-           <View style={styles.loaderContainer}>
-             <ActivityIndicator size="large" color="#fff" />
-             <Text style={styles.rescanText}>Vérification en cours...</Text>
-         </View>
-       ) : (
-         scanned && (
-           <TouchableOpacity style={styles.rescan} onPress={() => setScanned(false)}>
-             <RefreshCw size={18} color="#fff" />
-             <Text style={styles.rescanText}>Scanner a nouveau</Text>
-           </TouchableOpacity>
-         )
-       )}
+      {isLoading ? (
+        <View style={styles.loaderContainer}>
+          <ActivityIndicator size="large" color={PRIMARY_YELLOW} />
+          <Text style={styles.loaderText}>Vérification...</Text>
+        </View>
+      ) : (
+        scanned && (
+          <TouchableOpacity
+            style={styles.primaryButton}
+            onPress={() => setScanned(false)}
+          >
+            <RefreshCw size={18} color={PRIMARY_YELLOW} />
+            <Text style={styles.primaryButtonText}>Scanner à nouveau</Text>
+          </TouchableOpacity>
+        )
+      )}
     </View>
   );
 }
@@ -230,7 +199,7 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fafafa',
+    backgroundColor: LIGHT,
     padding: 24,
   },
   header: {
@@ -238,78 +207,65 @@ const styles = StyleSheet.create({
     marginBottom: 48,
   },
   title: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: '#1f2937',
+    fontSize: 34,
+    fontWeight: "800",
+    color: DARK,
   },
   subtitle: {
     fontSize: 16,
-    color: '#6b7280',
+    color: GRAY,
     marginTop: 8,
   },
-  cards: {
-    flexDirection: 'row',
-    gap: 16,
-  },
-  card: {
-    flex: 1,
-    backgroundColor: '#fff',
-    borderRadius: 20,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
-  },
-  icon: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  cardTitle: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: '#1f2937',
-  },
-  cardDesc: {
-    fontSize: 13,
-    color: '#9ca3af',
-    marginTop: 4,
-  },
-  back: {
-    position: 'absolute',
-    top: 60,
-    left: 24,
-    zIndex: 10,
+  subtitleCenter: {
+    textAlign: "center",
+    color: GRAY,
+    marginBottom: 24,
   },
   center: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
   },
-  pageTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#1f2937',
-    marginBottom: 32,
+  icon: {
+    width: "100%",
+    height: 56,
+    borderRadius: 16,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 16,
   },
-  qrBox: {
-    backgroundColor: '#fff',
-    padding: 24,
+  card: {
+    backgroundColor: "#fff",
     borderRadius: 24,
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 3,
+    padding: 24,
+    shadowColor: "#000",
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 4,
   },
-  qrLabel: {
-    fontSize: 14,
-    color: '#9ca3af',
-    marginTop: 20,
+  cardTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: DARK,
+  },
+  cardDesc: {
+    color: GRAY,
+    marginTop: 6,
+  },
+  primaryButton: {
+    position: "absolute",
+    bottom: 80,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: DARK,
+    paddingVertical: 14,
+    paddingHorizontal: 26,
+    borderRadius: 50,
+  },
+  primaryButtonText: {
+    color: PRIMARY_YELLOW,
+    fontWeight: "700",
   },
   full: {
     flex: 1,
@@ -319,57 +275,49 @@ const styles = StyleSheet.create({
   },
   overlayTop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: "rgba(0,0,0,0.7)",
   },
   overlayMiddle: {
-    flexDirection: 'row',
+    flexDirection: "row",
     height: 240,
   },
   overlaySide: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: "rgba(0,0,0,0.7)",
   },
   scanArea: {
     width: 240,
-    borderWidth: 2,
-    borderColor: '#fff',
-    borderRadius: 16,
+    borderWidth: 3,
+    borderColor: PRIMARY_YELLOW,
+    borderRadius: 20,
   },
   backFloat: {
-    position: 'absolute',
+    position: "absolute",
     top: 60,
     left: 24,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    backgroundColor: "rgba(0,0,0,0.6)",
     padding: 12,
     borderRadius: 50,
   },
-  rescan: {
-    position: 'absolute',
-    bottom: 80,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#6366f1',
-    paddingVertical: 14,
-    paddingHorizontal: 24,
-    borderRadius: 50,
-  },
-  rescanText: {
-    color: '#fff',
-    fontWeight: '600',
-    fontSize: 15,
-  },
   loaderContainer: {
-    position: 'absolute',
+    position: "absolute",
     bottom: 80,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 10,
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    backgroundColor: DARK,
     paddingVertical: 14,
-    paddingHorizontal: 24,
+    paddingHorizontal: 26,
     borderRadius: 50,
+  },
+  loaderText: {
+    color: PRIMARY_YELLOW,
+    fontWeight: "600",
+  },
+  pageTitle: {
+    fontSize: 24,
+    fontWeight: "700",
+    color: "#1f2937",
+    marginBottom: 32,
   },
 });

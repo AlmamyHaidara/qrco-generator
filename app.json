@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "qrco-generator",
-    "slug": "qrco-generator",
+    "name": "Africa Scène",
+    "slug": "africa-scene",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -19,7 +19,8 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.almamyhaidara.africascene"
     },
     "web": {
       "output": "static",
@@ -44,6 +45,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "8fa23a2d-fc90-48f0-9baa-e66a7d549e25"
+      }
     }
   }
 }

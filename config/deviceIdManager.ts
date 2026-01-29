@@ -21,3 +21,4 @@ export const getUniqueDeviceId = async (): Promise<string> => {
 
   return deviceId;
 };
+
