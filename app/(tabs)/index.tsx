@@ -14,6 +14,7 @@ import { ArrowLeft, Camera, RefreshCw, ScanLine } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Image,
   SafeAreaView,
   StatusBar,
   StyleSheet,
@@ -24,7 +25,7 @@ import {
 import "react-native-get-random-values";
 
 const PRIMARY_YELLOW = "#facc15";
-const DARK = "#0f0f0f";
+const DARK = "#1f2937";
 const GRAY = "#6b7280";
 const LIGHT = "#fafafa";
 
@@ -129,10 +130,16 @@ export default function HomeScreen() {
 
   if (mode === "menu") {
     return (
-      <SafeAreaView style={styles.container}>
+      <View style={styles.container}>
         <StatusBar barStyle="dark-content" />
+
         <View style={styles.header}>
-          <Text style={styles.title}>QR Checking</Text>
+          <Image
+            source={require("../../assets/logo-africa-scene.png")}
+            style={styles.logo}
+            resizeMode="contain"
+          />
+          <Text style={styles.title}>Africa Scene Check</Text>
           <Text style={styles.subtitle}>
             Scanner les accès événementiels Africa Scene
           </Text>
@@ -148,7 +155,7 @@ export default function HomeScreen() {
           <Text style={styles.cardTitle}>Scanner</Text>
           <Text style={styles.cardDesc}>Vérifier un QR Code</Text>
         </TouchableOpacity>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -199,59 +206,71 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: LIGHT,
-    padding: 24,
+    backgroundColor: "#FFFFFF",
+    paddingHorizontal: 24,
   },
+
   header: {
-    marginTop: 60,
+    alignItems: "center",
+    marginTop: 40,
     marginBottom: 48,
   },
+
+  logo: {
+    width: 110,
+    height: 110,
+    marginBottom: 12,
+  },
+
   title: {
-    fontSize: 34,
-    fontWeight: "800",
+    fontSize: 26,
+    fontWeight: "700",
     color: DARK,
+    marginBottom: 6,
   },
+
   subtitle: {
-    fontSize: 16,
-    color: GRAY,
-    marginTop: 8,
-  },
-  subtitleCenter: {
+    fontSize: 14,
+    color: "#6B7280",
     textAlign: "center",
-    color: GRAY,
-    marginBottom: 24,
+    lineHeight: 20,
   },
-  center: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  icon: {
+
+  card: {
     width: "100%",
-    height: 56,
-    borderRadius: 16,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
+    padding: 24,
+    alignItems: "center",
+
+    shadowColor: "#000",
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
+
+  icon: {
+    width: 64,
+    height: 64,
+    borderRadius: 18,
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 16,
   },
-  card: {
-    backgroundColor: "#fff",
-    borderRadius: 24,
-    padding: 24,
-    shadowColor: "#000",
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 4,
-  },
+
   cardTitle: {
     fontSize: 18,
-    fontWeight: "700",
+    fontWeight: "600",
     color: DARK,
   },
+
   cardDesc: {
-    color: GRAY,
-    marginTop: 6,
+    fontSize: 14,
+    color: "#9CA3AF",
+    marginTop: 4,
   },
+
   primaryButton: {
     position: "absolute",
     bottom: 80,
@@ -266,9 +285,6 @@ const styles = StyleSheet.create({
   primaryButtonText: {
     color: PRIMARY_YELLOW,
     fontWeight: "700",
-  },
-  full: {
-    flex: 1,
   },
   overlay: {
     ...StyleSheet.absoluteFillObject,
@@ -291,14 +307,7 @@ const styles = StyleSheet.create({
     borderColor: PRIMARY_YELLOW,
     borderRadius: 20,
   },
-  backFloat: {
-    position: "absolute",
-    top: 60,
-    left: 24,
-    backgroundColor: "rgba(0,0,0,0.6)",
-    padding: 12,
-    borderRadius: 50,
-  },
+
   loaderContainer: {
     position: "absolute",
     bottom: 80,
@@ -320,4 +329,156 @@ const styles = StyleSheet.create({
     color: "#1f2937",
     marginBottom: 32,
   },
+  backFloat: {
+    position: "absolute",
+    top: 60,
+    left: 24,
+    backgroundColor: "rgba(0,0,0,0.6)",
+    padding: 12,
+    borderRadius: 50,
+  },
+  full: {
+    flex: 1,
+  },
+  subtitleCenter: {
+    textAlign: "center",
+    color: GRAY,
+    marginBottom: 24,
+  },
+  center: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
 });
+
+// const styles = StyleSheet.create({
+//   container: {
+//     flex: 1,
+//     backgroundColor: LIGHT,
+//        paddingHorizontal: 24,
+
+//   },
+//   header: {
+//     alignItems: "center",
+//     paddingTop: 40,
+//     paddingBottom: 24,
+//     paddingHorizontal: 20,
+//   },
+//   title: { fontSize: 26, fontWeight: "700", color: "#1f2937", marginBottom: 4 },
+//   logo: {
+//     width: 110,
+//     height: 110,
+//     marginBottom: 12,
+//   },
+//   subtitle: {
+//     fontSize: 14,
+//     color: "#6b7280",
+//     textAlign: "center",
+//     lineHeight: 20,
+//   },
+//   subtitleCenter: {
+//     textAlign: "center",
+//     color: GRAY,
+//     marginBottom: 24,
+//   },
+//   center: {
+//     flex: 1,
+//     justifyContent: "center",
+//     alignItems: "center",
+//   },
+//   icon: {
+//     width: "100%",
+//     height: 56,
+//     borderRadius: 16,
+//     justifyContent: "center",
+//     alignItems: "center",
+//     marginBottom: 16,
+//   },
+//   card: {
+//     backgroundColor: "#fff",
+//     borderRadius: 24,
+//     padding: 24,
+//     shadowColor: "#000",
+//     shadowOpacity: 0.08,
+//     shadowRadius: 12,
+//     elevation: 4,
+//   },
+//   cardTitle: {
+//     fontSize: 18,
+//     fontWeight: "700",
+//     color: DARK,
+//   },
+//   cardDesc: {
+//     color: GRAY,
+//     marginTop: 6,
+//   },
+//   primaryButton: {
+//     position: "absolute",
+//     bottom: 80,
+//     flexDirection: "row",
+//     alignItems: "center",
+//     gap: 8,
+//     backgroundColor: DARK,
+//     paddingVertical: 14,
+//     paddingHorizontal: 26,
+//     borderRadius: 50,
+//   },
+//   primaryButtonText: {
+//     color: PRIMARY_YELLOW,
+//     fontWeight: "700",
+//   },
+//   full: {
+//     flex: 1,
+//   },
+//   overlay: {
+//     ...StyleSheet.absoluteFillObject,
+//   },
+//   overlayTop: {
+//     flex: 1,
+//     backgroundColor: "rgba(0,0,0,0.7)",
+//   },
+//   overlayMiddle: {
+//     flexDirection: "row",
+//     height: 240,
+//   },
+//   overlaySide: {
+//     flex: 1,
+//     backgroundColor: "rgba(0,0,0,0.7)",
+//   },
+//   scanArea: {
+//     width: 240,
+//     borderWidth: 3,
+//     borderColor: PRIMARY_YELLOW,
+//     borderRadius: 20,
+//   },
+//   backFloat: {
+//     position: "absolute",
+//     top: 60,
+//     left: 24,
+//     backgroundColor: "rgba(0,0,0,0.6)",
+//     padding: 12,
+//     borderRadius: 50,
+//   },
+//   loaderContainer: {
+//     position: "absolute",
+//     bottom: 80,
+//     flexDirection: "row",
+//     alignItems: "center",
+//     gap: 10,
+//     backgroundColor: DARK,
+//     paddingVertical: 14,
+//     paddingHorizontal: 26,
+//     borderRadius: 50,
+//   },
+//   loaderText: {
+//     color: PRIMARY_YELLOW,
+//     fontWeight: "600",
+//   },
+//   pageTitle: {
+//     fontSize: 24,
+//     fontWeight: "700",
+//     color: "#1f2937",
+//     marginBottom: 32,
+//   },
+// });
